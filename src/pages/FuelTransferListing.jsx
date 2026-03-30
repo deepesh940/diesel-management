@@ -20,11 +20,29 @@ export default function FuelTransferListing() {
   const { fuelTransfers } = useLogContext();
   const { setIsFuelTransferOpen } = useOutletContext();
   const [selectedTransfer, setSelectedTransfer] = useState(null);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filters, setFilters] = useState({
+    type: '',
+    site: '',
+    status: '',
+    date: ''
+  });
+  
+  // Filtering Logic
+  const filteredTransfers = fuelTransfers.filter(transfer => {
+    return (
+      (!filters.type || transfer.transferType.toLowerCase().includes(filters.type.toLowerCase())) &&
+      (!filters.site || (transfer.siteLocation || '').toLowerCase().includes(filters.site.toLowerCase())) &&
+      (!filters.status || (transfer.status || 'COMPLETED') === filters.status) &&
+      (!filters.date || (transfer.date || '').includes(filters.date))
+    );
+  });
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
-
-  const totalPages = Math.ceil(fuelTransfers.length / itemsPerPage);
-  const paginatedTransfers = fuelTransfers.slice(
+  
+  const totalPages = Math.ceil(filteredTransfers.length / itemsPerPage);
+  const paginatedTransfers = filteredTransfers.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
@@ -67,47 +85,58 @@ export default function FuelTransferListing() {
             <div 
               key={transfer.id || i}
               onClick={() => setSelectedTransfer(transfer)}
-              className="bg-white rounded-md shadow-[0_2px_8px_-2px_rgba(0,0,0,0.05)] border border-gray-100 flex flex-col p-4 hover:shadow-md transition-shadow cursor-pointer relative"
+              className="bg-white rounded-md shadow-[0_2px_8px_-2px_rgba(0,0,0,0.05)] border border-gray-100 flex flex-col p-4 hover:shadow-md transition-all cursor-pointer relative h-fit"
             >
+              {/* Top Section */}
               <div className="flex justify-between items-start mb-4">
-                <div className="flex flex-col">
-                  <h3 className="text-brand-blue font-semibold text-[13px] leading-tight pr-4 uppercase truncate">{transfer.transferType}</h3>
+                <div className="flex flex-col max-w-[70%]">
+                  <h3 className="text-brand-blue font-bold text-[12px] leading-tight uppercase truncate">{transfer.transferType}</h3>
                   <span className="text-[10px] text-gray-400 font-bold tracking-tight">#{transfer.referenceNumber || 'NO-REF'}</span>
                 </div>
-                <span className={`text-white text-[9px] font-bold px-2 py-1 rounded-sm uppercase tracking-wider bg-green-500`}>
+                <span className={`text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+                  (transfer.status || 'COMPLETED') === 'COMPLETED' 
+                    ? 'bg-green-50 text-green-700 border border-green-100' 
+                    : 'bg-blue-50 text-blue-700 border border-blue-100'
+                }`}>
                   {transfer.status || 'COMPLETED'}
                 </span>
               </div>
               
-              <div className="flex flex-col space-y-2.5 mb-4 flex-1">
+              {/* Transfer Details */}
+              <div className="bg-gray-50/50 rounded-lg p-3 mb-4 space-y-3 border border-gray-50">
                  <div className="flex justify-between items-center text-[12px]">
-                   <span className="text-gray-400 font-medium">From</span>
-                   <span className="text-gray-900 font-semibold truncate w-1/2 text-right">{transfer.vendor || transfer.sourceDepot || 'N/A'}</span>
+                   <div className="flex flex-col">
+                     <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">From</span>
+                     <span className="text-gray-900 font-bold truncate max-w-[120px]">{transfer.vendor || transfer.sourceDepot || 'N/A'}</span>
+                   </div>
+                   <ArrowRight className="w-3.5 h-3.5 text-gray-300 mx-2" />
+                   <div className="flex flex-col items-end">
+                     <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">To</span>
+                     <span className="text-gray-900 font-bold truncate max-w-[120px] text-right">{transfer.destinationDepot || transfer.machineId || 'N/A'}</span>
+                   </div>
                  </div>
-                 <div className="flex justify-between items-center text-[12px]">
-                   <span className="text-gray-400 font-medium">To</span>
-                   <span className="text-gray-900 font-semibold truncate w-1/2 text-right">{transfer.destinationDepot || transfer.machineId || 'N/A'}</span>
-                 </div>
-                 <div className="flex justify-between items-center text-[12px]">
-                   <span className="text-gray-400 font-medium">Qty (L)</span>
-                   <span className="text-brand-blue font-bold truncate text-right">{transfer.fuelQuantity} L</span>
+                 
+                 <div className="pt-2 border-t border-gray-100 flex justify-between items-center">
+                   <span className="text-[11px] font-bold text-gray-500 uppercase">Quantity</span>
+                   <span className="text-sm font-black text-brand-blue">{transfer.fuelQuantity} L</span>
                  </div>
               </div>
 
-              <div className="bg-[#f8f9fa] rounded p-3 space-y-2 mt-auto mb-3">
-                <div className="flex items-center text-[11px] text-gray-800 font-medium">
-                  <MapPin className="w-3.5 h-3.5 mr-2 text-gray-400 stroke-[2] shrink-0" />
+              {/* Meta Info */}
+              <div className="flex flex-col space-y-2 mb-4">
+                <div className="flex items-center text-[11px] text-gray-600 font-semibold bg-gray-50 p-2 rounded">
+                  <MapPin className="w-3.5 h-3.5 mr-2 text-gray-400 shrink-0" />
                   <span className="truncate">{transfer.siteLocation || 'Global'}</span>
                 </div>
-                <div className="flex items-center text-[11px] text-gray-800 font-medium">
-                  <Calendar className="w-3.5 h-3.5 mr-2 text-gray-400 stroke-[2] shrink-0" />
+                <div className="flex items-center text-[11px] text-gray-500 font-medium px-2">
+                  <Calendar className="w-3.5 h-3.5 mr-2 text-gray-300 shrink-0" />
                   <span>{transfer.date} {transfer.time}</span>
                 </div>
               </div>
 
               <button 
                 onClick={(e) => { e.stopPropagation(); setSelectedTransfer(transfer); }}
-                className="w-full py-2 bg-brand-blue/5 text-brand-blue hover:bg-brand-blue hover:text-white border border-brand-blue/10 rounded-md text-[13px] font-semibold transition-colors flex justify-center items-center shrink-0"
+                className="w-full py-2 bg-brand-blue/5 text-brand-blue hover:bg-brand-blue hover:text-white border border-brand-blue/10 rounded-md text-[13px] font-bold transition-all flex justify-center items-center"
               >
                 View Summary
               </button>
@@ -117,9 +146,82 @@ export default function FuelTransferListing() {
       </div>
       
       {/* Right side floating filter button */}
-      <div className="fixed right-0 top-32 bg-brand-blue text-white w-9 h-9 flex items-center justify-center rounded-l-md cursor-pointer hover:bg-blue-700 shadow-md z-40">
-        <SlidersHorizontal className="w-[18px] h-[18px]" strokeWidth={2} />
+      <div 
+        onClick={() => setIsFilterOpen(true)}
+        className="fixed right-0 top-32 bg-brand-blue text-white w-10 h-10 flex items-center justify-center rounded-l-lg cursor-pointer hover:bg-blue-700 shadow-lg z-40 transition-transform hover:-translate-x-1"
+      >
+        <SlidersHorizontal className="w-5 h-5" strokeWidth={2.5} />
       </div>
+
+      {/* Filter Drawer */}
+      <Drawer isOpen={isFilterOpen} onClose={() => setIsFilterOpen(false)} title="Filter Fuel Transfers">
+        <div className="flex flex-col h-full">
+          <div className="flex-1 space-y-6">
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-gray-700">Transfer Type</label>
+              <select 
+                value={filters.type}
+                onChange={(e) => setFilters({...filters, type: e.target.value})}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-brand-blue bg-white"
+              >
+                <option value="">All Types</option>
+                <option value="External">External Purchase</option>
+                <option value="Depot to Depot">Depot to Depot</option>
+                <option value="Internal">Internal Consumption</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-gray-700">Site Location</label>
+              <input 
+                type="text" 
+                placeholder="Filter by site..."
+                value={filters.site}
+                onChange={(e) => setFilters({...filters, site: e.target.value})}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-brand-blue"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-gray-700">Status</label>
+              <select 
+                value={filters.status}
+                onChange={(e) => setFilters({...filters, status: e.target.value})}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-brand-blue bg-white"
+              >
+                <option value="">All Statuses</option>
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="PENDING">PENDING</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-gray-700">Date</label>
+              <input 
+                type="date" 
+                value={filters.date}
+                onChange={(e) => setFilters({...filters, date: e.target.value})}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-brand-blue"
+              />
+            </div>
+          </div>
+
+          <div className="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-100 flex space-x-3">
+            <button 
+              onClick={() => setFilters({ type: '', site: '', status: '', date: '' })}
+              className="flex-1 py-3 border border-gray-300 rounded-lg font-bold text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+            >
+              Reset
+            </button>
+            <button 
+              onClick={() => setIsFilterOpen(false)}
+              className="flex-1 py-3 bg-brand-blue text-white rounded-lg font-bold text-sm hover:bg-blue-700 transition-colors shadow-lg"
+            >
+              Apply Filters
+            </button>
+          </div>
+        </div>
+      </Drawer>
 
       {/* Pagination Footer */}
       <div className="flex items-center justify-between pt-4 mt-4 border-t border-gray-100">

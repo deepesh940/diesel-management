@@ -5,9 +5,26 @@ import { useLogContext } from '../context/LogContext';
 import Drawer from '../components/Drawer';
 
 export default function OperationalLogListing() {
-  const { setIsOperationalOpen } = useOutletContext();
   const { operationalLogs, checkoutOperationalLog } = useLogContext();
   const [selectedLog, setSelectedLog] = useState(null);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filters, setFilters] = useState({
+    machineId: '',
+    project: '',
+    status: '',
+    date: ''
+  });
+  
+  // Filtering Logic
+  const filteredLogs = operationalLogs.filter(log => {
+    return (
+      (!filters.machineId || log.machineId.toLowerCase().includes(filters.machineId.toLowerCase())) &&
+      (!filters.project || (log.project || '').toLowerCase().includes(filters.project.toLowerCase())) &&
+      (!filters.status || log.status === filters.status) &&
+      (!filters.date || (log.date || '').includes(filters.date))
+    );
+  });
+
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
   const [checkoutData, setCheckoutData] = useState({
     checkOutTime: new Date().toTimeString().slice(0, 5),
@@ -18,9 +35,9 @@ export default function OperationalLogListing() {
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
-  const totalPages = Math.ceil(operationalLogs.length / itemsPerPage);
+  const totalPages = Math.ceil(filteredLogs.length / itemsPerPage);
   
-  const paginatedLogs = operationalLogs.slice(
+  const paginatedLogs = filteredLogs.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
@@ -136,8 +153,12 @@ export default function OperationalLogListing() {
           >
             <div className="flex justify-between items-start mb-4">
               <h3 className="text-brand-blue font-semibold text-[13px] leading-tight pr-4 uppercase truncate">{log.machineId}</h3>
-              <span className={`text-white text-[9px] font-bold px-2 py-1 rounded-sm uppercase tracking-wider ${log.status === 'ACTIVE' ? 'bg-[#00b050]' : 'bg-gray-500'}`}>
-                {log.status}
+              <span className={`text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+                log.status === 'ACTIVE' 
+                  ? 'bg-blue-50 text-blue-700 border border-blue-100' 
+                  : 'bg-green-50 text-green-700 border border-green-100'
+              }`}>
+                {log.status === 'ACTIVE' ? 'ACTIVE' : 'COMPLETED'}
               </span>
             </div>
             
@@ -178,9 +199,79 @@ export default function OperationalLogListing() {
       </div>
       
       {/* Right side floating filter button */}
-      <div className="fixed right-0 top-32 bg-brand-blue text-white w-9 h-9 flex items-center justify-center rounded-l-md cursor-pointer hover:bg-blue-700 shadow-md z-40">
-        <SlidersHorizontal className="w-[18px] h-[18px]" strokeWidth={2} />
+      <div 
+        onClick={() => setIsFilterOpen(true)}
+        className="fixed right-0 top-32 bg-brand-blue text-white w-10 h-10 flex items-center justify-center rounded-l-lg cursor-pointer hover:bg-blue-700 shadow-lg z-40 transition-transform hover:-translate-x-1"
+      >
+        <SlidersHorizontal className="w-5 h-5" strokeWidth={2.5} />
       </div>
+
+      {/* Filter Drawer */}
+      <Drawer isOpen={isFilterOpen} onClose={() => setIsFilterOpen(false)} title="Filter Operational Logs">
+        <div className="flex flex-col h-full">
+          <div className="flex-1 space-y-6">
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-gray-700">Machine ID</label>
+              <input 
+                type="text" 
+                placeholder="Search machine..."
+                value={filters.machineId}
+                onChange={(e) => setFilters({...filters, machineId: e.target.value})}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-brand-blue"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-gray-700">Project</label>
+              <input 
+                type="text" 
+                placeholder="Filter by project..."
+                value={filters.project}
+                onChange={(e) => setFilters({...filters, project: e.target.value})}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-brand-blue"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-gray-700">Status</label>
+              <select 
+                value={filters.status}
+                onChange={(e) => setFilters({...filters, status: e.target.value})}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-brand-blue bg-white"
+              >
+                <option value="">All Statuses</option>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="COMPLETED">COMPLETED</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-gray-700">Date</label>
+              <input 
+                type="date" 
+                value={filters.date}
+                onChange={(e) => setFilters({...filters, date: e.target.value})}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-brand-blue"
+              />
+            </div>
+          </div>
+
+          <div className="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-100 flex space-x-3">
+            <button 
+              onClick={() => setFilters({ machineId: '', project: '', status: '', date: '' })}
+              className="flex-1 py-3 border border-gray-300 rounded-lg font-bold text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+            >
+              Reset
+            </button>
+            <button 
+              onClick={() => setIsFilterOpen(false)}
+              className="flex-1 py-3 bg-brand-blue text-white rounded-lg font-bold text-sm hover:bg-blue-700 transition-colors shadow-lg"
+            >
+              Apply Filters
+            </button>
+          </div>
+        </div>
+      </Drawer>
 
       {/* Pagination Footer */}
       <div className="flex items-center justify-between pt-4 mt-4">
@@ -229,8 +320,12 @@ export default function OperationalLogListing() {
           <div className="flex flex-col h-full">
             <div className="flex-1 space-y-6 pb-20">
               <div className="flex items-center space-x-3 mb-6 border-b border-gray-100 pb-4">
-                <div className={`px-3 py-1 text-xs font-bold text-white rounded-md uppercase tracking-wide ${selectedLog.status === 'ACTIVE' ? 'bg-[#00b050]' : 'bg-gray-500'}`}>
-                  {selectedLog.status}
+                <div className={`px-2 py-0.5 text-[10px] font-bold rounded uppercase tracking-wide ${
+                  selectedLog.status === 'ACTIVE' 
+                    ? 'bg-blue-50 text-blue-700 border border-blue-100' 
+                    : 'bg-green-50 text-green-700 border border-green-100'
+                }`}>
+                  {selectedLog.status === 'ACTIVE' ? 'ACTIVE' : 'COMPLETED'}
                 </div>
                 <span className="text-gray-500 text-sm font-medium">{selectedLog.date}</span>
               </div>
