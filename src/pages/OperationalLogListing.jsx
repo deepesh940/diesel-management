@@ -6,6 +6,7 @@ import Drawer from '../components/Drawer';
 
 export default function OperationalLogListing() {
   const { operationalLogs, checkoutOperationalLog } = useLogContext();
+  const { setIsOperationalOpen } = useOutletContext();
   const [selectedLog, setSelectedLog] = useState(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [filters, setFilters] = useState({
